@@ -1,0 +1,20 @@
+# HOW TO EDIT THIS FILE:
+# The "handy ruler" below makes it easier to edit a package description.
+# Line up the first '|' above the ':' following the base package name, and
+# the '|' on the right side marks the last column you can put a character in.
+# You must make exactly 11 lines for the formatting to be correct.  It's also
+# customary to leave one space after the ':' except on blank lines.
+
+                 |-----handy-ruler------------------------------------------------------|
+slackware-toolbox: slackware-toolbox (System Administration Toolkit)
+slackware-toolbox:
+slackware-toolbox: Slackware Toolbox is a comprehensive GUI application for Slackware
+slackware-toolbox: Linux system administration and security management. Features:
+slackware-toolbox:
+slackware-toolbox:  * Dashboard with system information
+slackware-toolbox:  * Sudo configuration and housekeeping
+slackware-toolbox:  * slackpkg+ repository management
+slackware-toolbox:  * Firewall scanner and hardening profiles
+slackware-toolbox:  * Security auditing (Lynis + CIS benchmarks)
+slackware-toolbox:
+slackware-toolbox: Homepage: https://github.com/StarTuz/slackware-toolbox
