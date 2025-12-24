@@ -9,6 +9,10 @@ setup(
             'slackware-toolbox=slackware_toolbox.__main__:main',
         ],
     },
+    include_package_data=True,
+    package_data={
+        'slackware_toolbox': ['data/scripts/*.sh'],
+    },
     install_requires=[
         # Tkinter is standard lib, so no strict requirement here usually, 
         # but we can list requests or others if we added them.

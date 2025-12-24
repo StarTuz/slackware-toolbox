@@ -1,8 +1,10 @@
+import threading
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, scrolledtext
 from . import system_info as sysinfo
 from .config_manager import ConfigManager
 from .utils import check_root_available, is_root
+from .ai_assistant import AIAssistant
 
 class SlackwareToolboxApp:
     def __init__(self, root):
@@ -27,6 +29,13 @@ class SlackwareToolboxApp:
         self.lbl_privilege = ttk.Label(self.status_frame, text=f"{priv_icon} {priv_text}")
         self.lbl_privilege.pack(side='left', padx=10, pady=2)
 
+        # Dashboard State
+        self.last_cpu_times = (0.0, 0.0)
+        
+        # AI Assistant State
+        self.ai_assistant = AIAssistant()
+        self.chat_history = []
+        
         # Notebook (Tabs)
         self.notebook = ttk.Notebook(root)
         self.notebook.pack(expand=True, fill='both', padx=10, pady=10)
@@ -55,6 +64,11 @@ class SlackwareToolboxApp:
         self.audit_frame = ttk.Frame(self.notebook)
         self.notebook.add(self.audit_frame, text='Audit')
         self.setup_audit()
+
+        # Tab 6: AI Assistant
+        self.ai_frame = ttk.Frame(self.notebook)
+        self.notebook.add(self.ai_frame, text='AI Assistant')
+        self.setup_ai_assistant()
 
     def setup_repositories(self):
         # Refresh config first
@@ -312,17 +326,88 @@ class SlackwareToolboxApp:
         self.lbl_update = ttk.Label(info_frame, text="Loading...")
         self.lbl_update.grid(row=3, column=1, sticky='w', pady=5)
 
+        # --- Resources Section ---
+        res_frame = ttk.LabelFrame(self.dashboard_frame, text="System Resources", padding=(20, 10))
+        res_frame.pack(fill='x', padx=20, pady=10)
+        
+        # CPU
+        ttk.Label(res_frame, text="CPU Usage:", font=('Helvetica', 10, 'bold')).grid(row=0, column=0, sticky='w', pady=5)
+        self.cpu_bar = ttk.Progressbar(res_frame, length=300, mode='determinate')
+        self.cpu_bar.grid(row=0, column=1, padx=10, pady=5)
+        self.lbl_cpu = ttk.Label(res_frame, text="0%")
+        self.lbl_cpu.grid(row=0, column=2, sticky='w')
+        
+        # Memory
+        ttk.Label(res_frame, text="Memory Usage:", font=('Helvetica', 10, 'bold')).grid(row=1, column=0, sticky='w', pady=5)
+        self.mem_bar = ttk.Progressbar(res_frame, length=300, mode='determinate')
+        self.mem_bar.grid(row=1, column=1, padx=10, pady=5)
+        self.lbl_mem = ttk.Label(res_frame, text="0/0 MB")
+        self.lbl_mem.grid(row=1, column=2, sticky='w')
+        
+        # Disk
+        ttk.Label(res_frame, text="Disk Usage (/):", font=('Helvetica', 10, 'bold')).grid(row=2, column=0, sticky='w', pady=5)
+        self.disk_bar = ttk.Progressbar(res_frame, length=300, mode='determinate')
+        self.disk_bar.grid(row=2, column=1, padx=10, pady=5)
+        self.lbl_disk = ttk.Label(res_frame, text="0/0 GB")
+        self.lbl_disk.grid(row=2, column=2, sticky='w')
+        
+        # Uptime & Load
+        extra_frame = ttk.Frame(res_frame)
+        extra_frame.grid(row=3, column=0, columnspan=3, sticky='w', pady=10)
+        
+        ttk.Label(extra_frame, text="Uptime:", font=('Helvetica', 10, 'bold')).pack(side='left', padx=(0, 5))
+        self.lbl_uptime = ttk.Label(extra_frame, text="...")
+        self.lbl_uptime.pack(side='left', padx=(0, 20))
+        
+        ttk.Label(extra_frame, text="Load Average:", font=('Helvetica', 10, 'bold')).pack(side='left', padx=(0, 5))
+        self.lbl_load = ttk.Label(extra_frame, text="...")
+        self.lbl_load.pack(side='left')
+
         # Refresh Button
-        ttk.Button(self.dashboard_frame, text="Refresh Info", command=self.refresh_dashboard).pack(pady=10)
+        ttk.Button(self.dashboard_frame, text="Refresh Static Info", command=self.refresh_dashboard).pack(pady=10)
         
         # Initial Load
         self.refresh_dashboard()
+        self.update_realtime_metrics() # Start the real-time loop
 
     def refresh_dashboard(self):
         self.lbl_hostname.config(text=sysinfo.get_hostname())
         self.lbl_version.config(text=sysinfo.get_slackware_version())
         self.lbl_kernel.config(text=sysinfo.get_kernel_version())
         self.lbl_update.config(text=sysinfo.get_last_update_time())
+
+    def update_realtime_metrics(self):
+        """Updates CPU, Memory, Disk, Uptime every 2 seconds."""
+        # CPU
+        idle, total = sysinfo.get_cpu_usage()
+        last_idle, last_total = self.last_cpu_times
+        
+        if last_total > 0:
+            diff_total = total - last_total
+            diff_idle = idle - last_idle
+            if diff_total > 0:
+                cpu_usage = 100 * (diff_total - diff_idle) / diff_total
+                self.cpu_bar['value'] = cpu_usage
+                self.lbl_cpu.config(text=f"{cpu_usage:.1f}%")
+        
+        self.last_cpu_times = (idle, total)
+        
+        # Memory
+        mem = sysinfo.get_mem_info()
+        self.mem_bar['value'] = mem['percent']
+        self.lbl_mem.config(text=f"{mem['used']} / {mem['total']} MB ({mem['percent']:.1f}%)")
+        
+        # Disk
+        disk = sysinfo.get_disk_info()
+        self.disk_bar['value'] = disk['percent']
+        self.lbl_disk.config(text=f"{disk['used']} / {disk['total']} GB ({disk['percent']:.1f}%)")
+        
+        # Uptime & Load
+        self.lbl_uptime.config(text=sysinfo.get_uptime_info())
+        self.lbl_load.config(text=sysinfo.get_load_avg())
+        
+        # Schedule next update
+        self.root.after(2000, self.update_realtime_metrics)
 
     # ==================== SECURITY TAB ====================
     def setup_security(self):
@@ -731,3 +816,186 @@ class SlackwareToolboxApp:
                 messagebox.showerror("Error", message)
         except Exception as e:
             messagebox.showerror("Error", f"Failed to apply fix: {e}")
+
+    # ==================== AI ASSISTANT TAB ====================
+    def setup_ai_assistant(self):
+        """Setup the AI Assistant tab."""
+        # --- Control Frame ---
+        ctrl_frame = ttk.Frame(self.ai_frame, padding=10)
+        ctrl_frame.pack(fill='x')
+        
+        self.lbl_ollama_status = ttk.Label(ctrl_frame, text="Ollama Status: Checking...")
+        self.lbl_ollama_status.pack(side='left', padx=5)
+        
+        ttk.Label(ctrl_frame, text="Model:").pack(side='left', padx=(20, 5))
+        self.model_var = tk.StringVar()
+        self.model_combo = ttk.Combobox(ctrl_frame, textvariable=self.model_var, state='readonly', width=20)
+        self.model_combo.pack(side='left', padx=5)
+        
+        ttk.Button(ctrl_frame, text="🔄 Refresh", command=self.refresh_ai_status).pack(side='left', padx=5)
+        
+        self.btn_install_ollama = ttk.Button(ctrl_frame, text="⬇️ Install Ollama", command=self.run_ollama_installer)
+        self.btn_install_ollama.pack(side='left', padx=5)
+        self.btn_install_ollama.pack_forget() # Hidden by default
+        
+        ttk.Button(ctrl_frame, text="🛡️ Analyze System", command=self.analyze_system_ai).pack(side='right', padx=5)
+        
+        # --- Chat Area ---
+        chat_frame = ttk.Frame(self.ai_frame, padding=10)
+        chat_frame.pack(fill='both', expand=True)
+        
+        self.chat_display = scrolledtext.ScrolledText(chat_frame, wrap='word', state='disabled', height=15)
+        self.chat_display.pack(fill='both', expand=True)
+        
+        # Configure tags for colors
+        self.chat_display.tag_configure("user", foreground="blue", font=('Helvetica', 10, 'bold'))
+        self.chat_display.tag_configure("ai", foreground="green", font=('Helvetica', 10, 'bold'))
+        self.chat_display.tag_configure("system", foreground="gray", font=('Helvetica', 9, 'italic'))
+        
+        # --- Input Area ---
+        input_frame = ttk.Frame(self.ai_frame, padding=10)
+        input_frame.pack(fill='x')
+        
+        self.entry_msg = ttk.Entry(input_frame)
+        self.entry_msg.pack(fill='x', side='left', expand=True, padx=(0, 10))
+        self.entry_msg.bind('<Return>', lambda e: self.send_ai_message())
+        
+        self.btn_send = ttk.Button(input_frame, text="Send", command=self.send_ai_message)
+        self.btn_send.pack(side='right')
+        
+        # Initial status check
+        self.refresh_ai_status()
+
+    def refresh_ai_status(self):
+        """Check Ollama and update model list."""
+        is_running = self.ai_assistant.check_ollama()
+        if is_running:
+            self.lbl_ollama_status.config(text="Ollama Status: ✅ Running", foreground="green")
+            self.btn_install_ollama.pack_forget()
+            models = self.ai_assistant.get_available_models()
+            if models:
+                self.model_combo['values'] = models
+                if not self.model_var.get() or self.model_var.get() not in models:
+                    self.model_var.set(models[0])
+            else:
+                self.model_combo['values'] = ["No models found"]
+                self.model_var.set("No models found")
+        else:
+            self.lbl_ollama_status.config(text="Ollama Status: ❌ Not Running", foreground="red")
+            self.btn_install_ollama.pack(side='left', padx=5)
+            self.model_combo['values'] = []
+            self.model_var.set("")
+
+    def run_ollama_installer(self):
+        """Run the bundled Ollama installer in a background thread."""
+        if not messagebox.askyesno("Install Ollama", 
+            "This will download and install Ollama, set up a SysV init script (/etc/rc.d/rc.ollama), "
+            "and configure it to start on boot via /etc/rc.d/rc.local.\n\n"
+            "Root privileges will be required. Proceed?"):
+            return
+            
+        self.append_chat("system", "Starting Ollama installation... Please check for authentication prompt.")
+        self.btn_install_ollama.config(state='disabled')
+        
+        threading.Thread(target=self._ollama_installer_thread, daemon=True).start()
+
+    def _ollama_installer_thread(self):
+        """Background thread for Ollama installation."""
+        try:
+            success, output = self.ai_assistant.install_ollama()
+            if success:
+                self.root.after(0, lambda: self.append_chat("system", "Ollama installation successful!"))
+                self.root.after(0, self.refresh_ai_status)
+            else:
+                self.root.after(0, lambda: messagebox.showerror("Installation Failed", output))
+                self.root.after(0, lambda: self.append_chat("system", f"Installation error: {output}"))
+        except Exception as e:
+            self.root.after(0, lambda: messagebox.showerror("Error", str(e)))
+        finally:
+            self.root.after(0, lambda: self.btn_install_ollama.config(state='normal'))
+
+    def append_chat(self, role, message):
+        """Append a message to the chat display."""
+        self.chat_display.config(state='normal')
+        if role == "user":
+            self.chat_display.insert('end', "\nYou:\n", "user")
+            self.chat_display.insert('end', f"{message}\n")
+        elif role == "ai":
+            self.chat_display.insert('end', "\nAssistant:\n", "ai")
+            self.chat_display.insert('end', f"{message}\n")
+        elif role == "system":
+            self.chat_display.insert('end', f"\n[ {message} ]\n", "system")
+        
+        self.chat_display.config(state='disabled')
+        self.chat_display.see('end')
+
+    def send_ai_message(self):
+        """Send user message to AI in a separate thread."""
+        msg = self.entry_msg.get().strip()
+        if not msg:
+            return
+            
+        model = self.model_var.get()
+        if not model or model == "No models found":
+            messagebox.showwarning("Warning", "Please select a valid Ollama model.")
+            return
+
+        self.entry_msg.delete(0, 'end')
+        self.append_chat("user", msg)
+        self.chat_history.append({"role": "user", "content": msg})
+        
+        # Disable input while thinking
+        self.btn_send.config(state='disabled')
+        self.append_chat("system", "Thinking...")
+        
+        threading.Thread(target=self._ai_request_thread, args=(model,), daemon=True).start()
+
+    def _ai_request_thread(self, model):
+        """Threaded function to get AI response."""
+        try:
+            # We could inject system context here too if it's the first message
+            response = self.ai_assistant.generate_chat_response(model, self.chat_history)
+            
+            # Update UI from thread
+            self.root.after(0, lambda: self._handle_ai_response(response))
+        except Exception as e:
+            self.root.after(0, lambda: self.append_chat("system", f"Error: {str(e)}"))
+            self.root.after(0, lambda: self.btn_send.config(state='normal'))
+
+    def _handle_ai_response(self, response):
+        """Handle AI response in GUI thread."""
+        self.chat_history.append({"role": "assistant", "content": response})
+        # Remove "Thinking..." or just append
+        self.append_chat("ai", response)
+        self.btn_send.config(state='normal')
+
+    def analyze_system_ai(self):
+        """Gathers system context and asks for analysis."""
+        model = self.model_var.get()
+        if not model or model == "No models found":
+            messagebox.showwarning("Warning", "Please select a valid Ollama model.")
+            return
+
+        self.append_chat("system", "Gathering system context for analysis...")
+        
+        # Gather data
+        sys_info = {
+            "version": sysinfo.get_slackware_version(),
+            "kernel": sysinfo.get_kernel_version(),
+            "hostname": sysinfo.get_hostname()
+        }
+        
+        security_data = {
+            "services": self.svc_scanner.services if hasattr(self, 'svc_scanner') else [],
+            "firewall_status": self.fw_analyzer.get_status_summary() if hasattr(self, 'fw_analyzer') else "Unknown",
+            "audit_results": self.cis_checker.results if hasattr(self, 'cis_checker') else []
+        }
+        
+        prompt = self.ai_assistant.get_system_context_prompt(sys_info, security_data)
+        
+        # Start a new conversation with context
+        self.chat_history = [{"role": "system", "content": prompt}]
+        self.append_chat("system", "System context sent. Waiting for analysis...")
+        
+        self.btn_send.config(state='disabled')
+        threading.Thread(target=self._ai_request_thread, args=(model,), daemon=True).start()

@@ -1,0 +1,1 @@
+recursive-include slackware_toolbox/data/scripts *.sh
