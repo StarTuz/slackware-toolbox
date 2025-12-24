@@ -10,6 +10,7 @@ A comprehensive GUI application for Slackware Linux system administration and se
 
 ### 📊 Dashboard
 - System information at a glance (hostname, Slackware version, kernel)
+- Real-time CPU, Memory, and Disk monitoring
 - Last update timestamp
 
 ### 🔧 Housekeeping
@@ -35,8 +36,9 @@ A comprehensive GUI application for Slackware Linux system administration and se
 - One-click remediation for failed checks
 - Security score tracking
 
-### 🤖 AI Assistant (Coming Soon)
+### 🤖 AI Assistant
 - Local LLM integration via Ollama
+- One-click Ollama installer for Slackware (SysV init)
 - System-aware recommendations
 - Interactive security analysis
 
@@ -108,8 +110,12 @@ slackware_toolbox/
 ├── __main__.py          # Entry point
 ├── gui.py               # Main GUI application
 ├── config_manager.py    # Configuration management
-├── system_info.py       # System information
+├── system_info.py       # System information/metrics
+├── ai_assistant.py      # AI Assistant logic
 ├── utils.py             # Utility functions
+├── data/
+│   └── scripts/
+│       └── install_ollama.sh # Ollama installer script
 └── security/
     ├── service_scanner.py    # Port scanning
     ├── firewall_analyzer.py  # Firewall analysis
